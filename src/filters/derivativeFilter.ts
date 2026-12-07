@@ -11,6 +11,8 @@ import {
 } from '../utils/constants/kernels.ts';
 import type { BorderType } from '../utils/interpolateBorder.ts';
 
+import { sobelGrey8Replicate } from './sobelGrey8Replicate.ts';
+
 export const DerivativeFilter = {
   SOBEL: 'sobel',
   SCHARR: 'scharr',
@@ -56,6 +58,22 @@ export function derivativeFilter(
   options: DerivativeFilterOptions = {},
 ): Image {
   const { filter = 'sobel' } = options;
+  const borderType: BorderType = options.borderType ?? 'replicate';
+
+  // Fused specialized path for the default Sobel on ordinary 8-bit grey
+  // plates. Every other configuration (16-bit data, other border modes,
+  // tiny images, ...) keeps the generic kernel implementation below.
+  if (
+    filter === DerivativeFilter.SOBEL &&
+    image.colorModel === 'GREY' &&
+    image.bitDepth === 8 &&
+    image.channels === 1 &&
+    image.width >= 3 &&
+    image.height >= 3 &&
+    borderType === 'replicate'
+  ) {
+    return sobelGrey8Replicate(image);
+  }
 
   const kernels = match<
     DerivativeFilter,
